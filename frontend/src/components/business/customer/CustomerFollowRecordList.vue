@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { CustomerFollowRecord } from '@/types/customer'
 import { detailDate } from '@/utils/customerDetail'
+
 defineProps<{ records: CustomerFollowRecord[]; page: number; size: number; total: number }>()
 defineEmits<{ pageChange: [page: number] }>()
 const methods: Record<string, string> = { PHONE: '电话', VISIT: '拜访', EMAIL: '邮件', IM: '即时通讯', OTHER: '其他' }
+
 </script>
 <template>
   <el-empty v-if="!records.length" description="暂无跟进记录" />

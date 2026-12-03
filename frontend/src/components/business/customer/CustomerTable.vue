@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CustomerLevel, CustomerListItem, CustomerStatus, CustomerType } from '@/types/customer'
+import { detailDate } from '@/utils/customerDetail'
 import { CUSTOMER_LEVEL_LABELS, CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS } from '@/types/customer'
 
 defineProps<{
@@ -21,7 +22,6 @@ const customerStatusTagType = (value: CustomerStatus) => {
   if (value === 'INACTIVE') return 'info'
   return 'warning'
 }
-const formatDateTime = (value: string) => value ? value.replace('T', ' ').slice(0, 19) : '-'
 </script>
 
 <template>
@@ -53,7 +53,7 @@ const formatDateTime = (value: string) => value ? value.replace('T', ' ').slice(
       <template #default="{ row }: { row: CustomerListItem }">{{ row.ownerName || '-' }}</template>
     </el-table-column>
     <el-table-column label="更新时间" min-width="170">
-      <template #default="{ row }: { row: CustomerListItem }">{{ formatDateTime(row.updatedAt) }}</template>
+      <template #default="{ row }: { row: CustomerListItem }">{{ detailDate(row.updatedAt) }}</template>
     </el-table-column>
     <el-table-column label="操作" width="140" fixed="right" align="center">
       <template #default="{ row }: { row: CustomerListItem }">

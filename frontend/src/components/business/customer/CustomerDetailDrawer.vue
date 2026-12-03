@@ -7,61 +7,114 @@ import { useAuthStore } from '@/stores/auth'
 import { detailError, detailDate } from '@/utils/customerDetail'
 import CustomerContactList from './CustomerContactList.vue'
 import CustomerFollowRecordList from './CustomerFollowRecordList.vue'
-const props = defineProps<{ modelValue: boolean; customerId: string; refreshKey?: number }>()
+
+const props = defineProps<{
+  modelValue: boolean
+  customerId: string
+  refreshKey?: number
+}>()
+
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
+
 const auth = useAuthStore()
 const canDetail = computed(() => auth.hasPermission('customer:list'))
 const canContacts = computed(() => auth.hasPermission('contact:list'))
 const canFollow = computed(() => auth.hasPermission('follow:list'))
+
 const detail = ref<CustomerDetail | null>(null)
 const contacts = ref<CustomerContact[]>([])
 const records = ref<CustomerFollowRecord[]>([])
-const loading = ref(false), contactsLoading = ref(false), followLoading = ref(false)
-const error = ref(''), contactsError = ref(''), followError = ref('')
-const page = ref(1), size = ref(10), total = ref(0)
-let generation = 0, detailRequest = 0, contactRequest = 0, followRequest = 0
+const loading = ref(false)
+const contactsLoading = ref(false)
+const followLoading = ref(false)
+const error = ref('')
+const contactsError = ref('')
+const followError = ref('')
+const page = ref(1)
+const size = ref(10)
+const total = ref(0)
+
+let generation = 0
+let detailRequest = 0
+let contactRequest = 0
+let followRequest = 0
+
 const active = (version: number) => version === generation && props.modelValue
+
 async function loadDetail() {
-  const version = generation, request = ++detailRequest
-  loading.value = true; error.value = ''; detail.value = null
+  const version = generation
+  const request = ++detailRequest
+  loading.value = true
+  error.value = ''
+  detail.value = null
   try {
     const response = await getCustomerDetail(props.customerId)
     if (active(version) && request === detailRequest) detail.value = response.data
-  } catch (e) { if (active(version) && request === detailRequest) error.value = detailError(e) }
-  finally { if (active(version) && request === detailRequest) loading.value = false }
+  } catch (cause: unknown) {
+    if (active(version) && request === detailRequest) error.value = detailError(cause)
+  } finally {
+    if (active(version) && request === detailRequest) loading.value = false
+  }
 }
+
 async function loadContacts() {
-  const version = generation, request = ++contactRequest
-  contactsLoading.value = true; contactsError.value = ''; contacts.value = []
+  const version = generation
+  const request = ++contactRequest
+  contactsLoading.value = true
+  contactsError.value = ''
+  contacts.value = []
   try {
     const response = await getCustomerContacts(props.customerId)
     if (active(version) && request === contactRequest) contacts.value = response.data
-  } catch (e) { if (active(version) && request === contactRequest) contactsError.value = detailError(e) }
-  finally { if (active(version) && request === contactRequest) contactsLoading.value = false }
+  } catch (cause: unknown) {
+    if (active(version) && request === contactRequest) contactsError.value = detailError(cause)
+  } finally {
+    if (active(version) && request === contactRequest) contactsLoading.value = false
+  }
 }
+
 async function loadFollow(nextPage = page.value) {
-  const version = generation, request = ++followRequest
-  page.value = nextPage; followLoading.value = true; followError.value = ''; records.value = []
+  const version = generation
+  const request = ++followRequest
+  page.value = nextPage
+  followLoading.value = true
+  followError.value = ''
+  records.value = []
   try {
     const response = await getCustomerFollowRecords(props.customerId, nextPage, size.value)
     if (active(version) && request === followRequest) {
-      records.value = response.data.records; total.value = response.data.total
-      page.value = response.data.page; size.value = response.data.size
+      records.value = response.data.records
+      total.value = response.data.total
+      page.value = response.data.page
+      size.value = response.data.size
     }
-  } catch (e) { if (active(version) && request === followRequest) followError.value = detailError(e) }
-  finally { if (active(version) && request === followRequest) followLoading.value = false }
+  } catch (cause: unknown) {
+    if (active(version) && request === followRequest) followError.value = detailError(cause)
+  } finally {
+    if (active(version) && request === followRequest) followLoading.value = false
+  }
 }
+
 watch(() => [props.modelValue, props.customerId, props.refreshKey, canDetail.value, canContacts.value, canFollow.value], () => {
   generation++
-  detail.value = null; contacts.value = []; records.value = []
-  error.value = ''; contactsError.value = ''; followError.value = ''
-  loading.value = false; contactsLoading.value = false; followLoading.value = false
-  page.value = 1; size.value = 10; total.value = 0
+  detail.value = null
+  contacts.value = []
+  records.value = []
+  error.value = ''
+  contactsError.value = ''
+  followError.value = ''
+  loading.value = false
+  contactsLoading.value = false
+  followLoading.value = false
+  page.value = 1
+  size.value = 10
+  total.value = 0
   if (!props.modelValue || !props.customerId) return
   if (canDetail.value) void loadDetail()
   if (canDetail.value && canContacts.value) void loadContacts()
   if (canDetail.value && canFollow.value) void loadFollow(1)
 }, { immediate: true, flush: 'sync' })
+
 const fields = computed(() => {
   const d = detail.value
   if (!d) return []
@@ -75,6 +128,7 @@ const fields = computed(() => {
     ['创建时间', detailDate(d.createdAt)], ['更新时间', detailDate(d.updatedAt)]
   ]
 })
+
 </script>
 <template>
   <el-drawer :model-value="modelValue" title="客户详情" size="min(920px, 100vw)" @update:model-value="emit('update:modelValue', $event)">
@@ -105,6 +159,7 @@ const fields = computed(() => {
     </div>
   </el-drawer>
 </template>
+
 <style scoped>
 .detail { min-width: 0; }
 section { margin-bottom: 28px; }

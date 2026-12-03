@@ -13,11 +13,7 @@ import {
 } from '@/types/customer'
 import type {
   CreateCustomerRequest,
-  CustomerCreateResult,
   CustomerFormData,
-  CustomerLevel,
-  CustomerStatus,
-  CustomerType
 } from '@/types/customer'
 import { detailError } from '@/utils/customerDetail'
 import type { ApiProblemDetail } from '@/utils/request'
@@ -29,7 +25,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  success: [result: CustomerCreateResult]
+  success: [result: { id: string }]
 }>()
 
 const formRef = ref<FormInstance>()
@@ -55,7 +51,10 @@ async function loadCurrent() {
     }
     version.value = data.version
   } catch (error: unknown) {
-    if (request === loadVersion) { loadError.value = true; loadErrorText.value = detailError(error) }
+    if (request === loadVersion) {
+      loadError.value = true
+      loadErrorText.value = detailError(error)
+    }
   } finally {
     if (request === loadVersion) loading.value = false
   }
@@ -91,9 +90,9 @@ const visible = computed({
   set: (value: boolean) => emit('update:modelValue', value)
 })
 
-const allowedTypes: CustomerType[] = ['ENTERPRISE', 'INDIVIDUAL']
-const allowedLevels: CustomerLevel[] = ['A', 'B', 'C', 'D']
-const allowedStatuses: CustomerStatus[] = ['POTENTIAL', 'ACTIVE', 'INACTIVE']
+const allowedTypes = CUSTOMER_TYPE_OPTIONS.map((option) => option.value)
+const allowedLevels = CUSTOMER_LEVEL_OPTIONS.map((option) => option.value)
+const allowedStatuses = CUSTOMER_STATUS_OPTIONS.map((option) => option.value)
 
 const rules: FormRules<CustomerFormData> = {
   customerName: [
@@ -174,18 +173,28 @@ const handleSubmit = async () => {
   if (!formRef.value || submitting.value || loading.value || loadError.value || conflict.value) return
   submitting.value = true
   const valid = await formRef.value.validate().catch(() => false)
-  if (!valid) { submitting.value = false; return }
+  if (!valid) {
+    submitting.value = false
+    return
+  }
   try {
     const id = props.customerId
     const request = buildRequest()
-    const result = id
-      ? (await updateCustomer(id, { ...request, version: version.value }), { id, customerNo: '' })
-      : (await createCustomer(request)).data
+    let result: { id: string }
+    if (id) {
+      await updateCustomer(id, { ...request, version: version.value })
+      result = { id }
+    } else {
+      result = (await createCustomer(request)).data
+    }
     ElMessage.success(editing.value ? '客户更新成功' : '客户创建成功')
     visible.value = false
     emit('success', result)
   } catch (error: unknown) {
-    if (axios.isAxiosError(error) && error.response?.status === 409) conflict.value = true
+    if (editing.value && axios.isAxiosError<ApiProblemDetail>(error)
+        && error.response?.data?.code === 'CUSTOMER_UPDATE_CONFLICT') {
+      conflict.value = true
+    }
     ElMessage.error(conflict.value ? '客户资料已变化，请重新加载后编辑' : (getErrorDetail(error) || '保存失败，请稍后重试'))
   } finally {
     submitting.value = false

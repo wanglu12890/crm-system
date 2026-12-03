@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
+import { CUSTOMER_TYPE_OPTIONS, CUSTOMER_LEVEL_OPTIONS, CUSTOMER_STATUS_OPTIONS } from '@/types/customer'
 import type { CustomerSearchCriteria } from '@/types/customer'
 import type { User } from '@/types/user'
 
@@ -44,23 +45,17 @@ const handleReset = () => {
       </el-form-item>
       <el-form-item label="客户类型">
         <el-select v-model="searchForm.customerType" placeholder="全部类型" clearable>
-          <el-option label="企业客户" value="ENTERPRISE" />
-          <el-option label="个人客户" value="INDIVIDUAL" />
+          <el-option v-for="option in CUSTOMER_TYPE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
         </el-select>
       </el-form-item>
       <el-form-item label="客户等级">
         <el-select v-model="searchForm.customerLevel" placeholder="全部等级" clearable>
-          <el-option label="A级" value="A" />
-          <el-option label="B级" value="B" />
-          <el-option label="C级" value="C" />
-          <el-option label="D级" value="D" />
+          <el-option v-for="option in CUSTOMER_LEVEL_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
         </el-select>
       </el-form-item>
       <el-form-item label="客户状态">
         <el-select v-model="searchForm.status" placeholder="全部状态" clearable>
-          <el-option label="潜在客户" value="POTENTIAL" />
-          <el-option label="活跃客户" value="ACTIVE" />
-          <el-option label="非活跃客户" value="INACTIVE" />
+          <el-option v-for="option in CUSTOMER_STATUS_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
         </el-select>
       </el-form-item>
       <el-form-item v-if="showOwnerFilter" label="负责人">

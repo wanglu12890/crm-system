@@ -78,23 +78,65 @@ export interface CustomerFormData {
   remark: string
 }
 
-export const CUSTOMER_TYPE_OPTIONS: Array<{ label: string; value: CustomerType }> = [
-  { label: '企业客户', value: 'ENTERPRISE' },
-  { label: '个人客户', value: 'INDIVIDUAL' }
-]
+export interface CustomerDetail {
+  id: string
+  customerNo: string
+  customerName: string
+  customerType: CustomerType
+  status: CustomerStatus
+  updatedAt: string
+  customerLevel?: CustomerLevel | null
+  industry?: string | null
+  ownerId?: string | null
+  ownerName?: string | null
+  source?: string | null
+  phone?: string | null
+  email?: string | null
+  province?: string | null
+  city?: string | null
+  address?: string | null
+  remark?: string | null
+  createdAt: string
+  version: number
+}
 
-export const CUSTOMER_LEVEL_OPTIONS: Array<{ label: string; value: CustomerLevel }> = [
-  { label: 'A 级', value: 'A' },
-  { label: 'B 级', value: 'B' },
-  { label: 'C 级', value: 'C' },
-  { label: 'D 级', value: 'D' }
-]
+export interface CustomerContact {
+  id: string
+  customerId: string
+  contactName: string
+  gender?: number | null
+  position?: string | null
+  mobile?: string | null
+  telephone?: string | null
+  email?: string | null
+  isPrimary: number
+  decisionRole?: string | null
+  birthday?: string | null
+  remark?: string | null
+}
 
-export const CUSTOMER_STATUS_OPTIONS: Array<{ label: string; value: CustomerStatus }> = [
-  { label: '潜在客户', value: 'POTENTIAL' },
-  { label: '活跃客户', value: 'ACTIVE' },
-  { label: '非活跃客户', value: 'INACTIVE' }
-]
+export interface CustomerFollowRecord {
+  id: string
+  contactId?: string | null
+  followType: string
+  content: string
+  followAt: string
+  nextFollowAt?: string | null
+  ownerId: string
+  ownerName?: string | null
+}
+
+export interface CustomerFollowRecordPage {
+  records: CustomerFollowRecord[]
+  total: number
+  page: number
+  size: number
+  pages: number
+}
+
+export interface UpdateCustomerRequest extends CreateCustomerRequest {
+  version: number
+}
 
 export const CUSTOMER_INDUSTRY_OPTIONS = [
   '信息技术',
@@ -137,49 +179,11 @@ export const CUSTOMER_STATUS_LABELS: Record<CustomerStatus, string> = {
   INACTIVE: '非活跃客户'
 }
 
-export interface CustomerDetail extends Omit<CustomerListItem, 'customerLevel' | 'industry' | 'ownerId' | 'ownerName'> {
-  customerLevel?: CustomerLevel | null
-  industry?: string | null
-  ownerId?: string | null
-  ownerName?: string | null
-  source?: string | null
-  phone?: string | null
-  email?: string | null
-  province?: string | null
-  city?: string | null
-  address?: string | null
-  remark?: string | null
-  createdAt: string
-  version: number
-}
-export interface CustomerContact {
-  id: string
-  customerId: string
-  contactName: string
-  gender?: number | null
-  position?: string | null
-  mobile?: string | null
-  telephone?: string | null
-  email?: string | null
-  isPrimary: number
-  decisionRole?: string | null
-  birthday?: string | null
-  remark?: string | null
-}
-export interface CustomerFollowRecord {
-  id: string
-  contactId?: string | null
-  followType: string
-  content: string
-  followAt: string
-  nextFollowAt?: string | null
-  ownerId: string
-  ownerName?: string | null
-}
-export interface CustomerFollowRecordPage extends Omit<CustomerListPageResult, 'records'> {
-  records: CustomerFollowRecord[]
-}
+export const CONTACT_DECISION_ROLE_LABELS: Record<string, string> = { DECISION: '决策者', INFLUENCER: '影响者', USER: '使用者', OTHER: '其他' }
 
-export interface UpdateCustomerRequest extends CreateCustomerRequest {
-  version: number
-}
+const labelOptions = <T extends string>(labels: Record<T, string>): Array<{ label: string; value: T }> =>
+  (Object.keys(labels) as T[]).map((value) => ({ label: labels[value], value }))
+
+export const CUSTOMER_TYPE_OPTIONS = labelOptions(CUSTOMER_TYPE_LABELS)
+export const CUSTOMER_LEVEL_OPTIONS = labelOptions(CUSTOMER_LEVEL_LABELS)
+export const CUSTOMER_STATUS_OPTIONS = labelOptions(CUSTOMER_STATUS_LABELS)
