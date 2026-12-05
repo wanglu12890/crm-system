@@ -32,6 +32,7 @@ import static org.mockito.Mockito.when;
 class CustomerServiceImplTest {
 
     @Mock private CustomerMapper customerMapper;
+    @Mock private com.company.crm.cache.CustomerBaseCache customerBaseCache;
     @Mock private DataScopeResolver dataScopeResolver;
     @Mock private CustomerNumberGenerator customerNumberGenerator;
     @InjectMocks private CustomerServiceImpl customerService;
@@ -39,6 +40,8 @@ class CustomerServiceImplTest {
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive())
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
     }
 
     @Test
@@ -103,7 +106,8 @@ class CustomerServiceImplTest {
             when(dataScopeResolver.resolve(7L, "customer:list")).thenReturn(scope);
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> customerService.getCustomerDetail(99L))
                 .isInstanceOf(com.company.crm.exception.CustomerNotFoundException.class);
-            verify(customerMapper).selectCustomerDetail(99L, scope);
+            verify(customerMapper).selectCustomerVisibility(99L, scope);
+            org.mockito.Mockito.verifyNoInteractions(customerBaseCache);
         }
     }
 
@@ -121,10 +125,71 @@ class CustomerServiceImplTest {
         var detail = new com.company.crm.vo.customer.CustomerDetailVO("9", "N", "Old", "ENTERPRISE", null, null, null, null, null, null, null, null, "7", "Owner", "ACTIVE", null, null, null, 0);
         when(customerMapper.selectCustomerDetail(9L, scope)).thenReturn(detail);
         when(customerMapper.updateCustomerDetails(org.mockito.ArgumentMatchers.eq(9L), org.mockito.ArgumentMatchers.eq(dto), org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.eq(7L), any(), org.mockito.ArgumentMatchers.eq(scope))).thenReturn(1, 0);
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
         customerService.updateCustomer(9L, dto);
         assertThat(dto.getCustomerName()).isEqualTo("Updated");
+        org.mockito.Mockito.verifyNoInteractions(customerBaseCache);
+        var callbacks = org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations();
+        assertThat(callbacks).hasSize(1);
+        callbacks.forEach(org.springframework.transaction.support.TransactionSynchronization::afterCommit);
+        verify(customerBaseCache).evict(9L);
+
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> customerService.updateCustomer(9L, dto))
             .isInstanceOf(com.company.crm.exception.CustomerUpdateConflictException.class);
+    }
+
+    @Test
+    void cacheHitStillChecksLiveScopeAndVersionAndStaleCacheReloads() {
+        authenticate(7L);
+        var scope = new DataScopeContext(DataScopeType.SELF, 7L, null);
+        when(dataScopeResolver.resolve(7L, "customer:list")).thenReturn(scope);
+        var fresh = new com.company.crm.vo.customer.CustomerDetailVO("9", "N", "Fresh", "ENTERPRISE", null, null, null, null, null, null, null, null, "7", "Owner", "ACTIVE", null, null, null, 2);
+        when(customerMapper.selectCustomerVisibility(9L, scope)).thenReturn(new com.company.crm.dto.customer.CustomerVisibility("9",2,"7","Owner"));
+        when(customerBaseCache.get(9L)).thenReturn(java.util.Optional.of(fresh));
+        assertThat(customerService.getCustomerDetail(9L)).isEqualTo(fresh);
+        org.mockito.Mockito.verify(customerMapper, org.mockito.Mockito.never()).selectCustomerDetail(any(), any());
+        when(customerBaseCache.get(9L)).thenReturn(java.util.Optional.empty());
+        when(customerMapper.selectCustomerDetail(9L, scope)).thenReturn(fresh);
+        assertThat(customerService.getCustomerDetail(9L)).isEqualTo(fresh);
+        verify(customerBaseCache).put(9L, fresh);
+        var stale = new com.company.crm.vo.customer.CustomerDetailVO("9", "N", "Stale", "ENTERPRISE", null, null, null, null, null, null, null, null, "7", "Owner", "ACTIVE", null, null, null, 1);
+        when(customerBaseCache.get(9L)).thenReturn(java.util.Optional.of(stale));
+        assertThat(customerService.getCustomerDetail(9L)).isEqualTo(fresh);
+        verify(customerBaseCache, org.mockito.Mockito.times(2)).put(9L, fresh);
+        when(customerMapper.selectCustomerVisibility(9L, scope)).thenReturn(null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> customerService.getCustomerDetail(9L))
+            .isInstanceOf(com.company.crm.exception.CustomerNotFoundException.class);
+        verify(customerBaseCache, org.mockito.Mockito.times(3)).get(9L);
+    }
+
+    @Test
+    void transactionCommitEvictsButRollbackNeverEvicts() {
+        authenticate(7L);
+        var scope = new DataScopeContext(DataScopeType.SELF, 7L, null);
+        when(dataScopeResolver.resolve(7L, "customer:list")).thenReturn(scope);
+        when(dataScopeResolver.resolve(7L, "customer:update")).thenReturn(scope);
+        var detail = new com.company.crm.vo.customer.CustomerDetailVO("9", "N", "Old", "ENTERPRISE", null, null, null, null, null, null, null, null, "7", "Owner", "ACTIVE", null, null, null, 0);
+        when(customerMapper.selectCustomerDetail(9L, scope)).thenReturn(detail);
+        when(customerMapper.updateCustomerDetails(any(), any(), any(), any(), any(), any())).thenReturn(1);
+        var dto = new com.company.crm.dto.customer.UpdateCustomerDTO(); dto.setCustomerName("Updated"); dto.setVersion(0);
+        var manager = new org.springframework.transaction.support.AbstractPlatformTransactionManager() {
+            protected Object doGetTransaction() { return new Object(); }
+            protected void doBegin(Object transaction, org.springframework.transaction.TransactionDefinition definition) {}
+            protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) {}
+            protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) {}
+        };
+        var template = new org.springframework.transaction.support.TransactionTemplate(manager);
+        template.executeWithoutResult(status -> {
+            customerService.updateCustomer(9L, dto);
+            org.mockito.Mockito.verifyNoInteractions(customerBaseCache);
+            status.setRollbackOnly();
+        });
+        org.mockito.Mockito.verifyNoInteractions(customerBaseCache);
+        template.executeWithoutResult(status -> {
+            customerService.updateCustomer(9L, dto);
+            org.mockito.Mockito.verifyNoInteractions(customerBaseCache);
+        });
+        verify(customerBaseCache).evict(9L);
     }
 
     private void authenticate(long userId) {

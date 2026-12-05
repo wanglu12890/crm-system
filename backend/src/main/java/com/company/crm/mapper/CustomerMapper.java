@@ -17,6 +17,9 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface CustomerMapper extends BaseMapper<Customer> {
+    com.company.crm.dto.customer.CustomerVisibility selectCustomerVisibility(@Param("id") Long id,
+            @Param("dataScope") DataScopeContext dataScope);
+
     int updateCustomerDetails(@Param("id") Long id,
             @Param("dto") UpdateCustomerDTO dto,
             @Param("operatorId") Long operatorId, @Param("ownerId") Long ownerId,

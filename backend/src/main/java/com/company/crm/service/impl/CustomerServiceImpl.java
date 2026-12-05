@@ -49,13 +49,28 @@ public class CustomerServiceImpl implements CustomerService {
     private final CustomerMapper customerMapper;
     private final DataScopeResolver dataScopeResolver;
     private final CustomerNumberGenerator customerNumberGenerator;
+    private final com.company.crm.cache.CustomerBaseCache customerBaseCache;
 
     @Override
     @Transactional(readOnly = true)
     public CustomerDetailVO getCustomerDetail(Long id) {
         DataScopeContext scope = dataScopeResolver.resolve(currentSecurityUser().getUserId(), CUSTOMER_LIST_PERMISSION);
+        var visible = customerMapper.selectCustomerVisibility(id, scope);
+        if (visible == null) throw new CustomerNotFoundException();
+        var cached = customerBaseCache.get(id);
+        if (cached.isPresent()) {
+            var value = cached.get();
+            if (java.util.Objects.equals(visible.version(), value.version())
+                    && java.util.Objects.equals(visible.ownerId(), value.ownerId())
+                    && java.util.Objects.equals(visible.ownerName(), value.ownerName())) {
+                log.debug("Customer cache HIT, customerId={}", id);
+                return value;
+            }
+            log.debug("Customer cache STALE, customerId={}", id);
+        }
         var detail = customerMapper.selectCustomerDetail(id, scope);
         if (detail == null) throw new CustomerNotFoundException();
+        customerBaseCache.put(id, detail);
         return detail;
     }
 
@@ -156,6 +171,11 @@ public class CustomerServiceImpl implements CustomerService {
             if (customerMapper.selectCustomerDetail(id, updateScope) == null) throw new CustomerNotFoundException();
             throw new CustomerUpdateConflictException();
         }
+        // Never evict before commit: rollback and optimistic conflicts leave cache intact.
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override public void afterCommit() { customerBaseCache.evict(id); }
+                });
         log.info("Customer updated, customerId={}, operatorUserId={}", id, operatorId);
     }
 

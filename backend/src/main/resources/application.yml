@@ -15,6 +15,17 @@ spring:
   jackson:
     default-property-inclusion: non_null
     time-zone: Asia/Shanghai
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:1s}
+      timeout: ${REDIS_TIMEOUT:1s}
+      repositories:
+        enabled: false
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
@@ -32,6 +43,10 @@ server:
     context-path: /api
 
 crm:
+  cache:
+    customer-base:
+      enabled: ${CRM_CUSTOMER_CACHE_ENABLED:false}
+      ttl: ${CRM_CUSTOMER_CACHE_TTL:10m}
   ai:
     risk:
       chat:
